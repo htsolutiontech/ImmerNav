@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Immersive Navigation @BinhMinhAI</title>
+    <style>
+        body { margin: 0; background: hsl(0, 0%, 2%); color: #00f2ff; font-family: monospace; overflow: hidden; }
+        #info { position: absolute; top: 20px; left: 20px; padding: 15px; background: rgba(0,20,40,0.8); border: 1px solid #00f2ff; border-radius: 5px; z-index: 100; }
+        canvas { display: block; }
+        input { width: 100%; cursor: pointer; }
+        .label { margin-bottom: 10px; display: block; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <span class="label">IMMERSIVE NAV CHECK @BinhMinhAI</span>
+        <label>Cấu hình độ trong suốt xuyên khối Building:</label>
+        <input type="range" id="opacityRange" min="0.1" max="1.0" step="0.1" value="0.4">
+        <div style="margin-top:10px; font-size: 10px; color: #888;">
+            - Chuột trái: Xoay nhìn xuyên góc<br>
+            - Chuột phải/Cuộn: Di chuyển/Zoom
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // 1. Setup Scene
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. Tạo "Lộ trình di chuyển" (Đường dẫn màu vàng nằm dưới tòa nhà)
+        const pathGeometry = new THREE.BoxGeometry(2, 0.1, 100);
+        const pathMaterial = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+        const path = new THREE.Mesh(pathGeometry, pathMaterial);
+        path.position.y = 0.05;
+        scene.add(path);
+
+        // 3. Tạo các tòa nhà giả lập (Dạng khối trong suốt)
+        const buildings = [];
+        const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+        const boxMat = new THREE.MeshPhongMaterial({ 
+            color: 0x0088ff, 
+            transparent: true, 
+            opacity: 0.4,
+            wireframe: false 
+        });
+
+        for (let i = 0; i < 60; i++) {
+            const building = new THREE.Mesh(boxGeo, boxMat.clone());
+            const h = 2 + Math.random() * 8;
+            building.scale.set(3, h, 3);
+            
+            // Xếp tòa nhà dọc 2 bên đường
+            const side = Math.random() > 0.5 ? 5 : -5;
+            building.position.set(side, h/2, (i * 5) - 50);
+            
+            scene.add(building);
+            buildings.push(building);
+        }
+
+        // Ánh sáng
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 10, 7.5).normalize();
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        camera.position.set(0, 5, 20);
+        camera.lookAt(0, 0, 0);
+
+        // 4. Logic cập nhật độ xuyên thấu
+        const slider = document.getElementById('opacityRange');
+        slider.oninput = function() {
+            const val = parseFloat(this.value);
+            buildings.forEach(b => {
+                b.material.opacity = val;
+                // Nếu cực mờ thì hiện khung dây (wireframe) cho chất "tech"
+                b.material.wireframe = val < 0.3;
+            });
+        };
+
+        // Render Loop & Mouse Control (Basic)
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+
+        document.addEventListener('mousedown', () => isDragging = true);
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('mousemove', (e) => {
+            if(isDragging) {
+                const deltaMove = { x: e.offsetX - previousMousePosition.x, y: e.offsetY - previousMousePosition.y };
+                scene.rotation.y += deltaMove.x * 0.01;
+                scene.rotation.x += deltaMove.y * 0.01;
+            }
+            previousMousePosition = { x: e.offsetX, y: e.offsetY };
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
